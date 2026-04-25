@@ -1,0 +1,193 @@
+go athena
+
+# ==========================================================
+# Trench DMOSFET (2D cross-section)
+# Scheme A: P-body BEFORE trench
+# P=2.5um, Wtr=1.0um, Dtr=1.5um
+# Coordinate:
+#   y=0 reference at epi/sub interface
+#   y>0 into substrate
+#   y<0 into epi region (surface at y=-3.0)
+# ==========================================================
+
+# -----------------------------
+# (0) Mesh definition
+# -----------------------------
+mesh
+
+line x loc=0.00 spac=0.10
+line x loc=0.50 spac=0.05
+line x loc=0.75 spac=0.02
+line x loc=1.25 spac=0.02
+line x loc=1.75 spac=0.02
+line x loc=2.00 spac=0.05
+line x loc=2.50 spac=0.10
+
+line y loc=-3.60 spac=0.10
+line y loc=-3.30 spac=0.05
+line y loc=-3.00 spac=0.02
+line y loc=-2.00 spac=0.02
+line y loc=-1.50 spac=0.02
+line y loc=-0.60 spac=0.05
+line y loc=0.00  spac=0.01
+line y loc=0.20  spac=0.01
+line y loc=1.20  spac=0.05
+
+# -----------------------------
+# (1) Start wafer: N+ substrate
+# -----------------------------
+init silicon orientation=100 two.d c.phosphor=1.0e19
+
+etch silicon start x=0.00 y=-3.60
+etch cont x=2.50 y=-3.60
+etch cont x=2.50 y=0.00
+etch done x=0.00 y=0.00
+
+save outfile=step01_substrate_1p2um.str
+
+# -----------------------------
+# (2) Epitaxy: N- drift layer
+# -----------------------------
+epitaxy time=0.001 temp=1000 thickness=3.0 divisions=20 c.phosphor=2.0e16
+
+save outfile=step02_sub_1p2_epi_3p0.str
+tonyplot step02_sub_1p2_epi_3p0.str
+
+# ==========================================================
+# (3) P-body formation BEFORE trench
+# ==========================================================
+deposit oxide thick=0.80 divisions=20
+
+save outfile=step03_pbody_mask_oxide.str
+
+# Open P-body windows
+etch oxide start x=0.00 y=-4.0
+etch cont  x=0.75 y=-4.0
+etch cont  x=0.75 y=-2.0
+etch done  x=0.00 y=-2.0
+
+etch oxide start x=1.75 y=-4.0
+etch cont  x=2.50 y=-4.0
+etch cont  x=2.50 y=-2.0
+etch done  x=1.75 y=-2.0
+
+save outfile=step04_pbody_mask_open.str
+
+implant boron dose=5.0e13 energy=80 tilt=0 rotation=0
+diffuse time=30 temp=1050 inert
+
+strip oxide
+
+save outfile=step05_pbody_done.str
+tonyplot step05_pbody_done.str
+
+# ==========================================================
+# (4) Trench formation AFTER P-body
+# ==========================================================
+deposit oxide thick=0.20 divisions=10
+
+save outfile=step06_hardmask_oxide.str
+
+etch oxide start x=0.75 y=-4.0
+etch cont  x=1.75 y=-4.0
+etch cont  x=1.75 y=-2.0
+etch done  x=0.75 y=-2.0
+
+save outfile=step07_open_trench_window.str
+
+etch silicon start x=0.75 y=-3.00
+etch cont  x=1.75 y=-3.00
+etch cont  x=1.75 y=-1.50
+etch done  x=0.75 y=-1.50
+
+save outfile=step08_trench_etched.str
+tonyplot step08_trench_etched.str
+
+strip oxide
+
+save outfile=step09_strip_trench_mask.str
+
+# ==========================================================
+# (5) Gate oxide growth
+# ==========================================================
+diffuse time=80 temp=1000 dryo2
+
+save outfile=step10_gate_oxide.str
+tonyplot step10_gate_oxide.str
+
+extract name="tox_flat_um" thickness oxide x.val=0.20
+
+# ==========================================================
+# (6) Poly fill + etchback
+# ==========================================================
+deposit poly thick=2.0 divisions=20
+
+save outfile=step11_poly_deposit.str
+
+etch poly dry thick=1.70
+
+save outfile=step12_poly_etchback.str
+tonyplot step12_poly_etchback.str
+
+# =========================================================
+# (7) N+ source implantation
+# =========================================================
+deposit oxide thick=0.30 divisions=12
+
+save outfile=step11a_source_mask_oxide.str
+
+# Left source window
+etch oxide start x=0.05 y=-4.0
+etch cont  x=0.65 y=-4.0
+etch cont  x=0.65 y=-2.0
+etch done  x=0.05 y=-2.0
+
+# Right source window
+etch oxide start x=1.85 y=-4.0
+etch cont  x=2.45 y=-4.0
+etch cont  x=2.45 y=-2.0
+etch done  x=1.85 y=-2.0
+
+save outfile=step11b_source_mask_open.str
+
+implant arsenic dose=2.0e15 energy=40 tilt=0 rotation=0
+diffuse time=20 temp=950 inert
+
+strip oxide
+
+save outfile=step11_source_done.str
+tonyplot step11_source_done.str
+
+# -----------------------------
+# (8) ILD oxide + contact holes
+# -----------------------------
+deposit oxide thick=0.30 divisions=12
+
+save outfile=step12_ILD_oxide.str
+
+# LEFT contact
+etch oxide start x=0.00 y=-3.35
+etch cont  x=0.50 y=-3.35
+etch cont  x=0.50 y=-2.95
+etch done  x=0.00 y=-2.95
+
+# RIGHT contact
+etch oxide start x=2.00 y=-3.35
+etch cont  x=2.50 y=-3.35
+etch cont  x=2.50 y=-2.95
+etch done  x=2.00 y=-2.95
+
+save outfile=step12_contacts_open.str
+
+# =========================================================
+# (9) Metallization
+# =========================================================
+deposit alumin thick=0.50 divisions=20
+
+save outfile=step13_metal_deposit.str
+
+# =========================================================
+# (10) Final structure
+# =========================================================
+save outfile=final_baseline_trench.str
+tonyplot final_baseline_trench.str

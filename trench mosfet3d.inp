@@ -1,0 +1,564 @@
+# ==========================================================
+# Trench MOSFET 3D - step-by-step process + mesh export
+# Up to P-body formation
+#
+# Based on original 2D ATHENA process flow:
+#   1) N+ substrate
+#   2) N- epitaxy
+#   3) P-body mask oxide
+#   4) P-body implant + diffuse + oxide strip
+#
+# Layout masks used:
+#   PBASE : P-body implant windows
+#   POLY  : trench window (not used yet)
+#   NSD   : source window (not used yet)
+#   CONT  : contact window (not used yet)
+# ==========================================================
+
+
+############################################################
+# STEP 1 : N+ SUBSTRATE
+############################################################
+GO victoryprocess simflags="-P 4"
+
+INIT layout="trench_mosfet3d.lay" material=silicon depth=1.2 gasheight=10 padding=0 \
+     dopant=phosphorus doping.Value=1.0e19
+
+# X mesh from original 2D code
+LINE x location=0.00 spacing=0.10
+LINE x location=0.50 spacing=0.05
+LINE x location=0.75 spacing=0.02
+LINE x location=1.25 spacing=0.02
+LINE x location=1.75 spacing=0.02
+LINE x location=2.00 spacing=0.05
+LINE x location=2.50 spacing=0.10
+
+# Y = out-of-plane layout width
+LINE y location=0.00 spacing=0.10
+LINE y location=0.25 spacing=0.05
+LINE y location=0.50 spacing=0.05
+LINE y location=0.75 spacing=0.05
+LINE y location=1.00 spacing=0.10
+
+# Z = vertical direction
+# surface at z=0
+# epi thickness = 3.0 um
+# substrate depth = 1.2 um
+LINE z location=-0.30 spacing=0.05
+LINE z location=-0.05 spacing=0.01
+LINE z location=0.00 spacing=0.01
+LINE z location=0.10 spacing=0.02
+LINE z location=1.00 spacing=0.02
+LINE z location=1.50 spacing=0.02
+LINE z location=2.40 spacing=0.05
+LINE z location=3.00 spacing=0.01
+LINE z location=3.20 spacing=0.01
+LINE z location=4.20 spacing=0.05
+
+SAVE name=step01_substrate_vp
+
+
+
+
+GO victorymesh simflags="-P 4"
+
+LOAD in=step01_substrate_vp
+
+REMESH delaunay
+REFINE max.size=0.20
+
+SAVE out=step01_substrate_vis.str
+
+
+
+
+
+############################################################
+# STEP 2 : N- EPI GROWTH
+############################################################
+GO victoryprocess simflags="-P 4"
+
+LOAD name=step01_substrate_vp
+
+EPITAXY material=silicon time=0.001 temperature=1000 thickness=3.0 \
+        dopant=phosphorus doping.Value=2.0e16 Divisions=20 insertnewlines=on
+
+SAVE name=step02_epi_vp
+
+
+
+
+GO victorymesh simflags="-P 4"
+
+LOAD in=step02_epi_vp
+
+REMESH delaunay
+REFINE max.size=0.20
+
+SAVE out=step02_epi_vis.str
+
+
+
+
+############################################################
+# STEP 3 : P-BODY MASK OXIDE
+############################################################
+GO victoryprocess simflags="-P 4"
+
+LOAD name=step02_epi_vp
+
+DEPOSIT material=oxide thickness=0.80 max
+
+SAVE name=step03_pbody_mask_oxide_vp
+
+
+
+# ----------------------------------------------------------
+# Convert step03_pbody_mask_oxide_vp
+# ----------------------------------------------------------
+GO victorymesh simflags="-P 4"
+
+LOAD in=step03_pbody_mask_oxide_vp
+
+REMESH delaunay
+REFINE max.size=0.20
+
+SAVE out=step03_pbody_mask_oxide_vis.str
+
+
+
+
+############################################################
+# STEP 4 : P-BODY WINDOW OPEN + IMPLANT + LIGHT DIFFUSE
+############################################################
+GO victoryprocess simflags="-P 1"
+
+LOAD name=step03_pbody_mask_oxide_vp
+
+# Open P-body windows in the 0.80um oxide
+ETCH material=oxide thickness=0.80 mask="PBASE" reverse max
+
+SAVE name=step04a_pbody_window_open_vp
+
+# Implant through opened windows
+IMPLANT boron energy=80 dose=5.0e13 tilt=0 rotation=0
+
+SAVE name=step04b_pbody_implant_vp
+
+# Use a lighter diffuse first to verify the structure
+DIFFUSE temperature=1050 time=5
+
+# Remove remaining oxide
+ETCH material=oxide thickness=0.80 max
+
+SAVE name=step04c_pbody_done_vp
+
+GO victorymesh simflags="-P 4"
+LOAD in=step04a_pbody_window_open_vp
+REMESH delaunay
+REFINE max.size=0.20
+SAVE out=step04a_pbody_window_open_vis.str
+
+
+GO victorymesh simflags="-P 4"
+LOAD in=step04b_pbody_implant_vp
+REMESH delaunay
+REFINE max.size=0.20
+SAVE out=step04b_pbody_implant_vis.str
+
+GO victorymesh simflags="-P 4"
+LOAD in=step04c_pbody_done_vp
+REMESH delaunay
+REFINE max.size=0.20
+SAVE out=step04c_pbody_done_vis.str
+
+
+
+# ==========================================================
+# STEP 5 : trench hardmask oxide
+# Start from step04c_pbody_done_vp
+# ==========================================================
+
+GO victoryprocess simflags="-P 1"
+
+LOAD name=step04c_pbody_done_vp
+
+DEPOSIT material=oxide thickness=0.20 max
+
+SAVE name=step05_trench_hardmask_vp
+
+
+
+
+GO victorymesh simflags="-P 4"
+
+LOAD in=step05_trench_hardmask_vp
+
+REMESH delaunay
+REFINE max.size=0.20
+
+SAVE out=step05_trench_hardmask_vis.str
+
+
+
+
+
+# ==========================================================
+# STEP 6 : open trench window in hardmask oxide
+# Start from step05_trench_hardmask_vp
+# ==========================================================
+
+GO victoryprocess simflags="-P 1"
+
+LOAD name=step05_trench_hardmask_vp
+
+ETCH material=oxide thickness=0.20 mask="POLY" reverse max
+
+SAVE name=step06_trench_window_open_vp
+
+
+
+GO victorymesh simflags="-P 4"
+
+LOAD in=step06_trench_window_open_vp
+
+REMESH delaunay
+REFINE max.size=0.20
+
+SAVE out=step06_trench_window_open_vis.str
+
+
+
+
+# ==========================================================
+# STEP 7 : trench silicon etch
+# trench depth = 1.50 um
+# Start from step06_trench_window_open_vp
+# ==========================================================
+
+GO victoryprocess simflags="-P 1"
+
+LOAD name=step06_trench_window_open_vp
+
+ETCH material=silicon thickness=1.50 mask="POLY" reverse max
+
+SAVE name=step07_trench_etched_vp
+
+
+
+GO victorymesh simflags="-P 4"
+
+LOAD in=step07_trench_etched_vp
+
+REMESH delaunay
+REFINE max.size=0.20
+
+SAVE out=step07_trench_etched_vis.str
+
+
+
+
+
+
+# ==========================================================
+# STEP 8 : remove trench hardmask oxide
+# Start from step07_trench_etched_vp
+# ==========================================================
+
+GO victoryprocess simflags="-P 1"
+
+LOAD name=step07_trench_etched_vp
+
+ETCH material=oxide thickness=0.20 max
+
+SAVE name=step08_trench_mask_removed_vp
+
+
+
+
+GO victorymesh simflags="-P 4"
+
+LOAD in=step08_trench_mask_removed_vp
+
+REMESH delaunay
+REFINE max.size=0.20
+
+SAVE out=step08_trench_mask_removed_vis.str
+
+
+
+
+
+
+# ==========================================================
+# STEP 9 : gate oxide growth
+# original 2D: diffuse time=80 temp=1000 dryo2
+# Start from step08_trench_mask_removed_vp
+# ==========================================================
+
+GO victoryprocess simflags="-P 1"
+
+LOAD name=step08_trench_mask_removed_vp
+
+DIFFUSE temperature=1000 time=10 dryo2
+
+SAVE name=step09_gate_oxide_vp
+
+
+
+GO victorymesh simflags="-P 4"
+
+LOAD in=step09_gate_oxide_vp
+
+REMESH delaunay
+REFINE max.size=0.20
+
+SAVE out=step09_gate_oxide_vis.str
+
+
+
+
+
+
+# ==========================================================
+# STEP 10 : polysilicon deposition
+# original 2D: deposit poly thick=2.0
+# Start from step09_gate_oxide_vp
+# ==========================================================
+
+GO victoryprocess simflags="-P 1"
+
+LOAD name=step09_gate_oxide_vp
+
+DEPOSIT material=polysilicon thickness=2.0 max
+
+SAVE name=step10_poly_deposit_vp
+
+
+
+
+GO victorymesh simflags="-P 4"
+
+LOAD in=step10_poly_deposit_vp
+
+REMESH delaunay
+REFINE max.size=0.20
+
+SAVE out=step10_poly_deposit_vis.str
+
+QUIT
+
+
+
+
+
+# ==========================================================
+# STEP 11 : polysilicon etchback
+# original 2D: etch poly dry thick=1.70
+# Start from step10_poly_deposit_vp
+# ==========================================================
+
+GO victoryprocess simflags="-P 1"
+
+LOAD name=step10_poly_deposit_vp
+
+ETCH material=polysilicon thickness=1.70 max
+
+SAVE name=step11_poly_etchback_vp
+
+
+
+
+GO victorymesh simflags="-P 4"
+
+LOAD in=step11_poly_etchback_vp
+
+REMESH delaunay
+REFINE max.size=0.20
+
+SAVE out=step11_poly_etchback_vis.str
+
+QUIT
+
+
+
+
+
+
+
+
+
+# ==========================================================
+# STEP 12 : source mask oxide
+# Start from step11_poly_etchback_vp
+# ==========================================================
+
+GO victoryprocess simflags="-P 1"
+
+LOAD name=step11_poly_etchback_vp
+
+DEPOSIT material=oxide thickness=0.30 max
+
+SAVE name=step12_source_mask_oxide_vp
+
+
+
+GO victorymesh simflags="-P 4"
+
+LOAD in=step12_source_mask_oxide_vp
+
+REMESH delaunay
+REFINE max.size=0.20
+
+SAVE out=step12_source_mask_oxide_vis.str
+
+QUIT
+
+
+
+
+
+# ==========================================================
+# STEP 13 : source implant
+# original 2D:
+# implant arsenic dose=2.0e15 energy=40
+# diffuse time=20 temp=950 inert
+# Start from step12_source_mask_oxide_vp
+# ==========================================================
+
+GO victoryprocess simflags="-P 1"
+
+LOAD name=step12_source_mask_oxide_vp
+
+# Open source windows
+ETCH material=oxide thickness=0.30 mask="NSD" reverse max
+
+SAVE name=step13a_source_window_open_vp
+
+# N+ source implant
+IMPLANT arsenic energy=40 dose=2.0e15 tilt=0 rotation=0
+
+SAVE name=step13b_source_implant_vp
+
+# Drive-in diffusion
+DIFFUSE temperature=950 time=2
+
+# Remove source mask oxide
+ETCH material=oxide thickness=0.30 max
+
+SAVE name=step13_source_done_vp
+
+
+
+
+GO victorymesh simflags="-P 4"
+
+LOAD in=step13_source_done_vp
+
+REMESH delaunay
+REFINE max.size=0.20
+REFINE max.junction.size=0.05 grading="sqrt2"
+
+SAVE out=step13_source_done_vis.str
+
+QUIT
+
+
+# ==========================================================
+# STEP 14 : ILD oxide deposition
+# original 2D: deposit oxide thick=0.30
+# Start from step13_source_done_vp
+# ==========================================================
+
+GO victoryprocess simflags="-P 1"
+
+LOAD name=step13_source_done_vp
+
+DEPOSIT material=oxide thickness=0.30 max
+
+SAVE name=step14_ild_oxide_vp
+
+
+
+
+GO victorymesh simflags="-P 4"
+
+LOAD in=step14_ild_oxide_vp
+
+REMESH delaunay
+REFINE max.size=0.20
+
+SAVE out=step14_ild_oxide_vis.str
+
+QUIT
+
+
+
+
+
+# ==========================================================
+# STEP 15 : contact opening
+# original 2D:
+# etch oxide thickness=0.30 mask="CONT" reverse max
+# Start from step14_ild_oxide_vp
+# ==========================================================
+
+GO victoryprocess simflags="-P 1"
+
+LOAD name=step14_ild_oxide_vp
+
+ETCH material=oxide thickness=0.30 mask="CONT" reverse max
+
+SAVE name=step15_contact_open_vp
+
+
+
+
+GO victorymesh simflags="-P 4"
+
+LOAD in=step15_contact_open_vp
+
+REMESH delaunay
+REFINE max.size=0.20
+
+SAVE out=step15_contact_open_vis.str
+
+QUIT
+
+
+
+
+
+
+# ==========================================================
+# STEP 16 : metallization
+# Start from step15_contact_open_vp
+# ==========================================================
+
+GO victoryprocess simflags="-P 1"
+
+LOAD name=step15_contact_open_vp
+
+MASK mask="CONT" reverse
+DEPOSIT material=aluminum thickness=0.0 max
+STRIP material=barrier
+
+ELECTRODES mask="CONT" material=aluminum
+
+SAVE name=step16_metal_done_vp
+
+
+GO victorymesh simflags="-P 4"
+
+LOAD in=step16_metal_done_vp
+
+REMESH delaunay
+REFINE max.size=0.20
+
+SAVE out=step16_metal_done_vis.str
+
+QUIT
+
+
+
+

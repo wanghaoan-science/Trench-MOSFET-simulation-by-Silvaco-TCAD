@@ -1,0 +1,100 @@
+# ==========================================================
+# Continuation from saved structure: step10_poly_deposit
+# Steps 11 - 16
+# ==========================================================
+
+GO victoryprocess simflags="-P 2"
+
+LOAD name=step10_poly_deposit
+
+
+# ==========================================================
+# STEP 11 : polysilicon etchback
+# ==========================================================
+ETCH material=polysilicon thickness=1.7 dry
+
+SAVE name=step11_poly_etchback
+EXPORT structure="step11_poly_etchback.str"
+
+
+# ==========================================================
+# STEP 12 : source mask oxide
+# ==========================================================
+DEPOSIT conformal material=oxide thick=0.3
+
+SAVE name=step12_source_mask_oxide
+EXPORT structure="step12_source_mask_oxide.str"
+
+
+# ==========================================================
+# STEP 13 : source implant
+# left  source window = 0.05 - 0.65 um
+# right source window = 1.85 - 2.45 um
+# ==========================================================
+
+# Open left source window
+ETCH material=oxide thickness=0.4 between.x="0.05,0.65" dry
+
+# Open right source window
+ETCH material=oxide thickness=0.4 between.x="1.85,2.45" dry
+
+SAVE name=step13a_source_window_open
+EXPORT structure="step13a_source_window_open.str"
+
+# N+ source implant
+IMPLANT arsenic dose=2.0e15 energy=40
+
+SAVE name=step13b_source_implant
+EXPORT structure="step13b_source_implant.str"
+
+# Drive-in diffusion
+DIFFUSE temperature=950 time=20 minutes
+
+# Remove source mask oxide
+STRIP oxide
+
+SAVE name=step13_source_done
+EXPORT structure="step13_source_done.str"
+
+
+# ==========================================================
+# STEP 14 : ILD oxide deposition
+# ==========================================================
+DEPOSIT conformal material=oxide thick=0.3
+
+SAVE name=step14_ild_oxide
+EXPORT structure="step14_ild_oxide.str"
+
+
+# ==========================================================
+# STEP 15 : contact opening
+# left  contact = 0.00 - 0.50 um
+# right contact = 2.00 - 2.50 um
+# ==========================================================
+ETCH material=oxide thickness=0.4 between.x="0.0,0.5" dry
+ETCH material=oxide thickness=0.4 between.x="2.0,2.5" dry
+
+SAVE name=step15_contact_open
+EXPORT structure="step15_contact_open.str"
+
+
+# ==========================================================
+# STEP 16 : metallization
+# structure-only version
+# ==========================================================
+DEPOSIT conformal material=aluminum thick=0.5
+
+SAVE name=step16_metal_done
+EXPORT structure="step16_metal_done.str"
+
+
+# ==========================================================
+# Open key structures
+# ==========================================================
+victoryvisual \
+ step11_poly_etchback.str \
+ step13_source_done.str \
+ step15_contact_open.str \
+ step16_metal_done.str
+
+QUIT

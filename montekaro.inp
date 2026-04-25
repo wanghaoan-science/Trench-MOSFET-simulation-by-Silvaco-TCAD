@@ -1,0 +1,272 @@
+GO victoryprocess simflags="-P 2"
+
+# ==========================================================
+# Trench DMOSFET 2D Victory Process
+# Based on original ATHENA process flow
+# Etch method: ideal rectangular etch
+# Implant method:
+#   - P-body : analytical implant
+#   - N+ source : Monte Carlo implant
+# ==========================================================
+
+
+# ==========================================================
+# STEP 1 : INIT N+ substrate
+# Original ATHENA:
+#   init silicon orientation=100 two.d c.phosphor=1.0e19
+#   then etch to keep substrate region from y=-3.6 to 0
+# ==========================================================
+INIT material=silicon depth=4 gasheight=10 \
+     from=0.0 to=2.5 resolution=0.05,0.05 \
+     flow.dim=2D_xz \
+     dopant=phosphorus doping.value=1.0e19
+
+SAVE name=step01_substrate
+EXPORT structure="step01_substrate.str"
+
+
+# ==========================================================
+# STEP 2 : N- epitaxy
+# Original ATHENA:
+#   epitaxy thickness=3.0 c.phosphor=2.0e16
+# ==========================================================
+EPITAXY material=silicon thickness=3.0 \
+         temperature=1000 time=1 seconds \
+         dopant=phosphorus doping.value=2.0e16 \
+         divisions=20
+
+SAVE name=step02_epi
+EXPORT structure="step02_epi.str"
+
+
+# ==========================================================
+# STEP 3 : P-body mask oxide
+# Original ATHENA:
+#   deposit oxide thick=0.80
+# ==========================================================
+DEPOSIT conformal material=oxide thick=0.8
+
+SAVE name=step03_pbody_mask_oxide
+EXPORT structure="step03_pbody_mask_oxide.str"
+
+
+# ==========================================================
+# STEP 4 : Open P-body windows
+# Original ATHENA windows:
+#   left  : x = 0.00 ~ 0.75
+#   right : x = 1.75 ~ 2.50
+# ==========================================================
+ETCH material=oxide thickness=1.0 between.x="0.0,0.75" dry
+ETCH material=oxide thickness=1.0 between.x="1.75,2.5" dry
+
+SAVE name=step04_pbody_windows_open
+EXPORT structure="step04_pbody_windows_open.str"
+
+
+# ==========================================================
+# STEP 5 : P-body implant (keep analytical implant)
+# Original ATHENA:
+#   implant boron dose=5.0e13 energy=80 tilt=0 rotation=0
+# ==========================================================
+IMPLANT boron dose=5.0e13 energy=80 tilt=0 rotation=0
+
+SAVE name=step05_pbody_implant
+EXPORT structure="step05_pbody_implant.str"
+
+
+# ==========================================================
+# STEP 6 : P-body drive-in
+# Original ATHENA:
+#   diffuse time=30 temp=1050 inert
+# ==========================================================
+DIFFUSE temperature=1050 time=30 minutes
+
+STRIP oxide
+
+SAVE name=step06_pbody_done
+EXPORT structure="step06_pbody_done.str"
+
+
+# ==========================================================
+# STEP 7 : Trench hardmask oxide
+# Original ATHENA:
+#   deposit oxide thick=0.20
+# ==========================================================
+DEPOSIT conformal material=oxide thick=0.2
+
+SAVE name=step07_trench_hardmask
+EXPORT structure="step07_trench_hardmask.str"
+
+
+# ==========================================================
+# STEP 8 : Open trench window in hardmask
+# Original ATHENA trench opening:
+#   x = 0.75 ~ 1.75
+# ==========================================================
+ETCH material=oxide thickness=0.3 between.x="0.75,1.75" dry
+
+SAVE name=step08_trench_window_open
+EXPORT structure="step08_trench_window_open.str"
+
+
+# ==========================================================
+# STEP 9 : Ideal rectangular trench etch
+# Original ATHENA trench depth:
+#   from surface to 1.5 um depth
+# Here keep ideal rectangular etch, no DRIE model
+# ==========================================================
+ETCH material=silicon thickness=1.5 between.x="0.75,1.75" dry
+
+SAVE name=step09_trench_etched
+EXPORT structure="step09_trench_etched.str"
+
+
+# ==========================================================
+# STEP 10 : Remove trench hardmask oxide
+# ==========================================================
+STRIP oxide
+
+SAVE name=step10_trench_mask_stripped
+EXPORT structure="step10_trench_mask_stripped.str"
+
+
+# ==========================================================
+# STEP 11 : Gate oxide growth
+# Original ATHENA:
+#   diffuse time=80 temp=1000 dryo2
+# ==========================================================
+DIFFUSE temperature=1000 time=80 minutes dryo2
+
+SAVE name=step11_gate_oxide
+EXPORT structure="step11_gate_oxide.str"
+
+
+# ==========================================================
+# STEP 12 : Poly fill
+# Original ATHENA:
+#   deposit poly thick=2.0 divisions=20
+# ==========================================================
+DEPOSIT conformal material=polysilicon thick=2.0
+
+SAVE name=step12_poly_deposit
+EXPORT structure="step12_poly_deposit.str"
+
+
+# ==========================================================
+# STEP 13 : Poly etchback
+# Original ATHENA:
+#   etch poly dry thick=1.70
+# ==========================================================
+ETCH material=polysilicon thickness=1.70 dry
+
+SAVE name=step13_poly_etchback
+EXPORT structure="step13_poly_etchback.str"
+
+
+# ==========================================================
+# STEP 14 : Source mask oxide
+# Original ATHENA:
+#   deposit oxide thick=0.30
+# ==========================================================
+DEPOSIT conformal material=oxide thick=0.3
+
+SAVE name=step14_source_mask_oxide
+EXPORT structure="step14_source_mask_oxide.str"
+
+
+# ==========================================================
+# STEP 15 : Open source windows
+# Original ATHENA:
+#   left  : x = 0.05 ~ 0.65
+#   right : x = 1.85 ~ 2.45
+# ==========================================================
+ETCH material=oxide thickness=0.5 between.x="0.05,0.65" dry
+ETCH material=oxide thickness=0.5 between.x="1.85,2.45" dry
+
+SAVE name=step15_source_windows_open
+EXPORT structure="step15_source_windows_open.str"
+
+
+# ==========================================================
+# STEP 16 : N+ source implant (Monte Carlo)
+# Original ATHENA:
+#   implant arsenic dose=2.0e15 energy=40 tilt=0 rotation=0
+# Here changed to Monte Carlo implant in Victory Process
+# ==========================================================
+SET nions=100000
+
+IMPLANT arsenic dose=2.0e15 energy=40 tilt=0 rotation=0 \
+        bca n.ions=$nions
+
+SAVE name=step16_source_implant_mc
+EXPORT structure="step16_source_implant_mc.str"
+
+
+# ==========================================================
+# STEP 17 : Source activation / drive-in
+# Original ATHENA:
+#   diffuse time=20 temp=950 inert
+# ==========================================================
+DIFFUSE temperature=950 time=20 minutes
+
+STRIP oxide
+
+SAVE name=step17_source_done
+EXPORT structure="step17_source_done.str"
+
+
+# ==========================================================
+# STEP 18 : ILD oxide
+# Original ATHENA:
+#   deposit oxide thick=0.30
+# ==========================================================
+DEPOSIT conformal material=oxide thick=0.3
+
+SAVE name=step18_ILD_oxide
+EXPORT structure="step18_ILD_oxide.str"
+
+
+# ==========================================================
+# STEP 19 : Contact holes
+# Original ATHENA:
+#   left  contact : x = 0.00 ~ 0.50
+#   right contact : x = 2.00 ~ 2.50
+# ==========================================================
+ETCH material=oxide thickness=0.5 between.x="0.0,0.5" dry
+ETCH material=oxide thickness=0.5 between.x="2.0,2.5" dry
+
+SAVE name=step19_contacts_open
+EXPORT structure="step19_contacts_open.str"
+
+
+# ==========================================================
+# STEP 20 : Metallization
+# Original ATHENA:
+#   deposit alumin thick=0.50
+# ==========================================================
+DEPOSIT conformal material=aluminum thick=0.5
+
+SAVE name=step20_metal
+EXPORT structure="step20_metal.str"
+
+
+# ==========================================================
+# STEP 21 : Final structure
+# ==========================================================
+SAVE name=final_trench_dmos_mc
+EXPORT structure="final_trench_dmos_mc.str"
+
+
+# ==========================================================
+# Optional visualization
+# ==========================================================
+victoryvisual \
+ step06_pbody_done.str \
+ step09_trench_etched.str \
+ step11_gate_oxide.str \
+ step13_poly_etchback.str \
+ step17_source_done.str \
+ step19_contacts_open.str \
+ final_trench_dmos_mc.str \
+
+QUIT
